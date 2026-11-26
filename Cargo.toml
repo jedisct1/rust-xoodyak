@@ -7,7 +7,6 @@ description = "Xoodyak lightweight cryptography: authenticated encryption (AEAD)
 readme = "README.md"
 keywords = ["xoodyak", "xoodoo", "aead", "hash", "mac"]
 license = "MIT"
-homepage = "https://github.com/jedisct1/rust-xoodyak"
 repository = "https://github.com/jedisct1/rust-xoodyak"
 categories = ["no-std", "cryptography", "wasm"]
 
