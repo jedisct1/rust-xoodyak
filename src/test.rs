@@ -177,3 +177,66 @@ fn test_aead_detached() {
         .unwrap();
     assert_eq!(&m2[..], &m[..]);
 }
+
+#[test]
+fn test_aead_empty_message_kat() {
+    // NIST LWC final-round KAT for Xoodyak (LWC_AEAD_KAT_128_128.txt),
+    // key = nonce = 000102...0F. Counts 1 and 2 have an empty plaintext.
+    let key = [0u8, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
+    let vectors: [(&[u8], &[u8], &[u8]); 3] = [
+        // Count = 1: AD = empty, PT = empty
+        (
+            &[],
+            &[],
+            &[
+                0x49, 0x68, 0xdc, 0x9c, 0x71, 0x4b, 0x06, 0xa9, 0x8d, 0x19, 0x05, 0xc6, 0x44,
+                0x7b, 0x49, 0x39,
+            ],
+        ),
+        // Count = 2: AD = 00, PT = empty
+        (
+            &[0],
+            &[],
+            &[
+                0x25, 0x96, 0x6d, 0xd6, 0xaf, 0x69, 0xa7, 0xaa, 0x33, 0x6d, 0x13, 0xdd, 0x35,
+                0xe9, 0xdc, 0x64,
+            ],
+        ),
+        // Count = 34: AD = empty, PT = 00
+        (
+            &[],
+            &[0],
+            &[
+                0x63, 0xdf, 0xbf, 0xdc, 0xbf, 0x22, 0xb4, 0xea, 0xeb, 0x8a, 0x0a, 0x03, 0x10,
+                0x33, 0x98, 0x68, 0xe4,
+            ],
+        ),
+    ];
+    for (ad, pt, expected) in vectors {
+        let mut st = XoodyakKeyed::new(&key, Some(&key), None, None).unwrap();
+        st.absorb(ad);
+        let mut c = [0u8; 1 + XOODYAK_AUTH_TAG_BYTES];
+        let c = &mut c[..expected.len()];
+        st.aead_encrypt(c, Some(pt)).unwrap();
+        assert_eq!(c, expected);
+
+        let mut st = XoodyakKeyed::new(&key, Some(&key), None, None).unwrap();
+        st.absorb(ad);
+        let mut buf = [0u8; 1 + XOODYAK_AUTH_TAG_BYTES];
+        let buf = &mut buf[..expected.len()];
+        buf[..pt.len()].copy_from_slice(pt);
+        st.aead_encrypt_in_place(buf).unwrap();
+        assert_eq!(buf, expected);
+
+        let mut st = XoodyakKeyed::new(&key, Some(&key), None, None).unwrap();
+        st.absorb(ad);
+        let mut m = [0u8; 1];
+        let m = &mut m[..pt.len()];
+        st.aead_decrypt(m, expected).unwrap();
+        assert_eq!(m, pt);
+
+        let mut st = XoodyakKeyed::new(&key, Some(&key), None, None).unwrap();
+        st.absorb(ad);
+        assert_eq!(st.aead_decrypt_in_place(buf).unwrap(), pt);
+    }
+}
