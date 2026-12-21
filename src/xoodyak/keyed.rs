@@ -102,10 +102,22 @@ impl XoodyakKeyed {
         self.absorb_any(&rolled_key, RATCHET_RATE, 0x00);
     }
 
+    // Cyclist's Crypt() splits its input into at least one block, so an empty
+    // input still goes through one Up(0x80)/Down round.
+    #[inline]
+    fn crypt_empty(&mut self) {
+        self.up(None, 0x80);
+        self.down(None, 0x00);
+    }
+
     pub fn encrypt(&mut self, out: &mut [u8], bin: &[u8]) -> Result<(), Error> {
         debug_assert_eq!(self.mode(), Mode::Keyed);
         if out.len() < bin.len() {
             return Err(Error::InvalidBufferLength);
+        }
+        if bin.is_empty() {
+            self.crypt_empty();
+            return Ok(());
         }
         let mut cu = 0x80;
         for (out_chunk, chunk) in out
@@ -127,6 +139,10 @@ impl XoodyakKeyed {
         if out.len() < bin.len() {
             return Err(Error::InvalidBufferLength);
         }
+        if bin.is_empty() {
+            self.crypt_empty();
+            return Ok(());
+        }
         let mut cu = 0x80;
         for (out_chunk, chunk) in out
             .chunks_mut(KEYED_SQUEEZE_RATE)
@@ -144,6 +160,10 @@ impl XoodyakKeyed {
 
     pub fn encrypt_in_place(&mut self, in_out: &mut [u8]) {
         debug_assert_eq!(self.mode(), Mode::Keyed);
+        if in_out.is_empty() {
+            self.crypt_empty();
+            return;
+        }
         let mut tmp = [0u8; KEYED_SQUEEZE_RATE];
         let mut cu = 0x80;
         for in_out_chunk in in_out.chunks_mut(KEYED_SQUEEZE_RATE) {
@@ -158,6 +178,10 @@ impl XoodyakKeyed {
 
     pub fn decrypt_in_place(&mut self, in_out: &mut [u8]) {
         debug_assert_eq!(self.mode(), Mode::Keyed);
+        if in_out.is_empty() {
+            self.crypt_empty();
+            return;
+        }
         let mut tmp = [0u8; KEYED_SQUEEZE_RATE];
         let mut cu = 0x80;
         for in_out_chunk in in_out.chunks_mut(KEYED_SQUEEZE_RATE) {
